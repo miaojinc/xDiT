@@ -27,6 +27,12 @@ try:
 except ModuleNotFoundError:
     pass
 
+try:
+    import habana_frameworks.torch.hpu as hpu
+    from habana_frameworks.torch.hpu import set_device, device_count
+except ModuleNotFoundError:
+    pass
+
 from .utils import RankGenerator
 
 env_info = envs.PACKAGES_CHECKER.get_packages_info()

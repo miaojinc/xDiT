@@ -22,6 +22,43 @@ except ImportError:
     flash_attn = None
     _flash_attn_forward = None
 
+from ....envs import _is_hpu
+
+
+def gaudi_flash_attention(
+    q: torch.Tensor,
+    k: torch.Tensor,
+    v: torch.Tensor,
+    dropout_p=0.0,
+    softmax_scale=None,
+    causal=True,
+    window_size=(-1, -1),
+    softcap=None,
+    alibi_slopes=None,
+    return_softmax=False,
+    op_type="flash",
+):
+    assert op_type in ["flash", "efficient"], f"Invalid op_type: {op_type}"
+    """
+    q shape (bs, seqlen, nhead, hs)
+    k shape (bs, seqlen, nhead, hs)
+    v shape (bs, seqlen, nhead, hs)
+    """
+    q = q.transpose(1, 2)
+    k = k.transpose(1, 2)
+    v = v.transpose(1, 2)
+
+    out, m, linv, _ = torch.ops.hpu.sdpa_recomp_fwd(
+          q, k, v, None, dropout_p, softmax_scale,
+          causal, True, "fp32", None, "left"
+    )
+    lse = (m - torch.log(linv)).squeeze(-1)
+
+    out = out.transpose(1, 2)
+    lse = lse.to(q.dtype)
+    return out, lse
+
+
 def xdit_ring_flash_attn_forward(
     process_group,
     q: torch.Tensor,
@@ -101,6 +138,8 @@ def xdit_ring_flash_attn_forward(
 
         if not causal or step <= comm.rank:
             fn = select_flash_attn_impl(attn_type, stage="fwd-only", attn_processor=attn_processor)
+            if _is_hpu():
+                fn = gaudi_flash_attention
             if attn_type == AttnType.FA3: 
                 block_out, block_lse = fn(
                     q,
@@ -130,6 +169,7 @@ def xdit_ring_flash_attn_forward(
                     alibi_slopes=alibi_slopes,
                     return_softmax=True and dropout_p > 0,
                 )
+
             if attn_type == AttnType.SPARSE_SAGE:
                 out, lse = block_out, block_lse
             else:

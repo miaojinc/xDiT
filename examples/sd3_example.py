@@ -47,7 +47,7 @@ def main():
         num_inference_steps=input_config.num_inference_steps,
         output_type=input_config.output_type,
         guidance_scale=input_config.guidance_scale,
-        generator=torch.Generator(device="cuda").manual_seed(input_config.seed),
+        generator=torch.Generator(device="cpu").manual_seed(input_config.seed),
     )
     end_time = time.time()
     elapsed_time = end_time - start_time

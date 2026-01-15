@@ -75,6 +75,14 @@ def _is_npu():
         return False
 
 
+def _is_hpu():
+    try:
+        if hasattr(torch, "hpu") and torch.hpu.is_available():
+            return True
+    except ModuleNotFoundError:
+        return False
+
+
 def get_device(local_rank: int) -> torch.device:
     if _is_cuda() or _is_hip():
         return torch.device("cuda", local_rank)
@@ -114,6 +122,8 @@ def get_device_version():
         return None
     elif _is_npu():
         return None
+    elif _is_hpu():
+        return None
     else:
         raise NotImplementedError(
             "No Accelerators(AMD/NV/MTT GPU, AMD MI instinct accelerators) available"
@@ -129,9 +139,11 @@ def get_torch_distributed_backend() -> str:
         return "gloo"
     elif _is_npu():
         return "hccl"
+    elif _is_hpu():
+        return "hccl"
     else:
         raise NotImplementedError(
-            "No Accelerators(AMD/NV/MTT GPU, AMD MI instinct accelerators) available"
+            "No Accelerators(AMD/NV/MTT GPU, AMD MI instinct/Intel Gaudi accelerators) available"
         )
 
 
@@ -166,6 +178,18 @@ def _setup_musa(environment_variables, variables):
 
 try:
     _setup_musa(environment_variables, variables)
+except (AttributeError, ModuleNotFoundError):
+    pass
+
+
+def _setup_hpu(environment_variables, variables):
+    try: 
+        from habana_frameworks import torch as ht
+    except Exception:
+        pass
+
+try:
+    _setup_hpu(environment_variables, variables)
 except (AttributeError, ModuleNotFoundError):
     pass
 

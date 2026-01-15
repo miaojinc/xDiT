@@ -41,7 +41,7 @@ from xfuser.core.distributed import (
 )
 from .base_pipeline import xFuserPipelineBaseWrapper
 from .register import xFuserPipelineWrapperRegister
-from ...envs import _is_npu
+from ...envs import _is_npu, _is_hpu
 
 if is_torch_xla_available():
     import torch_xla.core.xla_model as xm
@@ -78,6 +78,8 @@ class xFuserStableDiffusion3Pipeline(xFuserPipelineBaseWrapper):
         device = "cuda"
         if _is_npu():
             device = "npu"
+        if _is_hpu():
+            device = "hpu"
         self.__call__(
             height=input_config.height,
             width=input_config.width,
